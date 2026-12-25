@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Scraper output and local probe/scratch artifacts
+output/
+_realrun*/
+_probe*
+_pytest_out.txt
+*.tmp
+
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment and secrets
+.env
+.env.*
+
+# Generated scraper output
+output/
+downloads/
+*.log
+
+# Python cache
+.pytest_cache/
+.mypy_cache/
