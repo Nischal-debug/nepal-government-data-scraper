@@ -215,6 +215,12 @@ _MUNICIPALITY_CMS: tuple[tuple[str, str, str], ...] = (
     ),
     ("tokha", "Tokha Municipality", "https://tokhamun.gov.np"),
     ("chandragiri", "Chandragiri Municipality", "https://chandragirimun.gov.np"),
+    ("bhaktapur", "Bhaktapur Municipality", "https://bhaktapurmun.gov.np"),
+    ("bidur", "Bidur Municipality", "https://bidurmun.gov.np"),
+    ("waling", "Waling Municipality", "https://walingmun.gov.np"),
+    ("trishuli", "Trishuli Municipality", "https://trishulimun.gov.np"),
+    ("ilam", "Ilam Municipality", "https://ilammun.gov.np"),
+    ("dhankuta", "Dhankuta Municipality", "https://dhankutamun.gov.np"),
 )
 
 KIRTIPUR = SourceConfig(

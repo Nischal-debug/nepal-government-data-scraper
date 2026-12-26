@@ -12,11 +12,11 @@ The JSON/attachment schema remains available (`--write-json`) and stores notice
 metadata, clean HTML text, per-page PDF text, OCR text, and downloaded
 attachments.
 
-The live-verified catalog contains **67 sources** in three categories:
+The live-verified catalog contains **73 sources** in three categories:
 
 | Category | Count | Coverage |
 | --- | --- | --- |
-| `municipality` | 22 | KMC, LMC, and 20 additional major Nepali municipalities |
+| `municipality` | 28 | KMC, LMC, and 26 additional major Nepali municipalities |
 | `ministry` | 18 | Reachable federal ministries and the Prime Minister's Office |
 | `scholarship` | 27 | National scholarship portals and university scholarship pages in India (7), China (5), Germany (7), and the United States (8) |
 
@@ -24,7 +24,7 @@ Municipalities (`--category municipality`): `kmc`, `lmc`, `pokhara`,
 `biratnagar`, `birgunj`, `itahari`, `hetauda`, `butwal`, `ghorahi`,
 `dhangadhi`, `nepalgunj`, `dhulikhel`, `banepa`, `tansen`, `damak`,
 `birtamod`, `mechinagar`, `kalaiya`, `budhanilkantha`, `tokha`, `chandragiri`,
-`kirtipur`.
+`kirtipur`, `bhaktapur`, `bidur`, `waling`, `trishuli`, `ilam`, `dhankuta`.
 
 Federal ministries (`--category ministry`): `opmcm`, `mod`, `mofa`, `moest`,
 `moald`, `mohp`, `moics`, `tourism`, `moyle`, `mof`, `moic`, `molcfaga`,
@@ -146,7 +146,7 @@ python government_data_scraper/main.py --list-sources
 ```
 
 Defaults are intentionally bounded: **1 listing page and up to 20 notices per
-source**. Running with no filters walks all 67 sources, so use `--category`,
+source**. Running with no filters walks all 73 sources, so use `--category`,
 `--country`, or `--source` for routine runs. This avoids accidentally walking
 all ~3,600 KMC notices, the 1,105-row LMC archive, or the full notice history
 of every ministry.
@@ -214,6 +214,7 @@ python government_data_scraper/main.py --source kmc --max-notices 0 --max-pages 
 | `--max-attachments` | `0` | Attachments per notice; `0` = unlimited |
 | `--no-attachments` | off | Skip attachment download/extraction/OCR |
 | `--no-text-files` | off | Skip `.txt` files (requires `--write-json`) |
+| `--scraped-doc` | off | Also write `scraped-document-v1` JSON per notice (aashraya pipeline schema) |
 | `--timeout` | `45` | HTTP read timeout seconds; connect timeout is capped at 10s |
 | `--retries` | `3` | Retries after the first attempt |
 | `--backoff` | `0.75` | Exponential base delay seconds |
@@ -301,6 +302,55 @@ output/
   separators), so output folders can be moved together.
 - `run_summary.json` contains run settings, OCR verification, per-source stats,
   totals, output file names, and error lists.
+
+### 4.2 Scraped-document-v1 mode (`--scraped-doc`)
+
+```
+output/
+├── run_summary.json            # only with --write-json
+├── kmc/
+│   ├── text/
+│   │   └── notice_<hash16>.txt # only when text files are enabled
+│   ├── text_manifest.txt       # only when text files are enabled
+│   ├── scraped_documents/
+│   │   └── doc_<hash16>.json   # one scraped-document-v1 JSON per notice
+│   └── scraped_documents_manifest.json  # lists all scraped documents
+└── lmc/
+    ├── text/
+    ├── text_manifest.txt
+    ├── scraped_documents/
+    └── scraped_documents_manifest.json
+```
+
+Each `scraped_documents/doc_<hash16>.json` follows the `scraped-document-v1`
+schema used by the `aashraya` scraper pipeline handoff
+(`backend/scraper/handoff.py`, `get_ready_document`):
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Always `scraped-document-v1` |
+| `document_id` | Deterministic UUID5 from the notice URL |
+| `document_version_id` | Deterministic UUID5 from `URL\|v1` |
+| `source.authority_id` | `None` (no authority registry in this scraper) |
+| `source.source_website_id` | Deterministic UUID5 from the source key |
+| `source.document_title` | Notice title |
+| `source.source_page_url` | Original notice URL |
+| `source.direct_document_url` | Final URL after redirects |
+| `source.publication_date_raw` | Notice publication date |
+| `source.file_type` | Always `mixed` |
+| `source.content_sha256` | SHA-256 of the combined document text |
+| `source.fetched_at` | Retrieval timestamp |
+| `source.archive_storage_key` | `None` (no archive storage) |
+| `document_text` | Combined HTML + PDF embedded + Tesseract OCR text |
+| `text_sha256` | SHA-256 of `document_text` |
+| `extraction_status` | `ready`, `partial`, or `failed` |
+| `extractor_version` | `gov-scraper-1.0` |
+| `language_detected` | `ne+en` when Devanagari present, else `unknown` |
+| `quality_flags` | Sorted flags (e.g. `INSUFFICIENT_SUBSTANTIVE_TEXT`, `MISSING_ASSET`) |
+| `assets[]` | Per-attachment: `asset_id`, `source_url`, `sha256`, `page_count`, `status` |
+
+Nothing is translated, summarized, corrected, or AI-rewritten. Tesseract
+`ne+eng` OCR is used for scanned attachments; never PaddleOCR.
 
 ### 4.1 Notice object
 

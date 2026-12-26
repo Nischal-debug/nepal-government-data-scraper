@@ -52,6 +52,11 @@ from core.text_export import (  # noqa: E402
     write_notice_text,
     write_text_manifest_txt,
 )
+from core.scraped_document_export import (  # noqa: E402
+    build_scraped_document,
+    write_scraped_document,
+    write_scraped_documents_manifest,
+)
 
 LOGGER = logging.getLogger("government_data_scraper")
 
@@ -185,6 +190,15 @@ def build_parser() -> argparse.ArgumentParser:
             "Also write page JSON, run_summary.json and text_manifest.json and "
             "keep downloaded attachments. Default: only .txt files + a plain "
             "text_manifest.txt per source."
+        ),
+    )
+    parser.add_argument(
+        "--scraped-doc",
+        action="store_true",
+        help=(
+            "Also write one ``scraped-document-v1`` JSON per notice under "
+            "<output-dir>/<source>/scraped_documents/, matching the aashraya "
+            "scraper pipeline handoff schema, plus a manifest per source."
         ),
     )
     parser.add_argument(
@@ -374,12 +388,15 @@ def _collect_source(
     process_attachments: bool,
     write_text_files: bool = True,
     write_json_files: bool = True,
+    write_scraped_docs: bool = False,
 ) -> dict[str, Any]:
     adapter = create_adapter(source, http_client)
     stats = _new_stats()
     page_files: list[str] = []
     text_files: list[str] = []
     text_manifest_entries: list[dict[str, Any]] = []
+    scraped_doc_files: list[str] = []
+    scraped_doc_entries: list[dict[str, Any]] = []
     errors: list[str] = []
     seen_notice_urls: set[str] = set()
 
@@ -474,6 +491,25 @@ def _collect_source(
                     else:
                         text_files.append(entry["file"])
                         text_manifest_entries.append(entry)
+                if write_scraped_docs:
+                    try:
+                        doc_entry = write_scraped_document(
+                            capture.notice,
+                            output_dir,
+                            source.key,
+                            source.name,
+                            attachment_outcomes=capture.attachment_outcomes,
+                        )
+                    except Exception as exc:  # noqa: BLE001 - keep run alive
+                        message = (
+                            f"Scraped document for {stub.notice_url}: "
+                            f"{_error_message(exc)}"
+                        )
+                        errors.append(message)
+                        LOGGER.error("[%s] %s", source.key, message)
+                    else:
+                        scraped_doc_files.append(doc_entry["file"])
+                        scraped_doc_entries.append(doc_entry)
 
             if write_json_files:
                 page_path = output_dir / source.key / f"page_{page_number:03d}.json"
@@ -526,6 +562,18 @@ def _collect_source(
             )
         text_manifest_path = manifest_file.relative_to(output_dir).as_posix()
 
+    scraped_doc_manifest_path: str | None = None
+    if write_scraped_docs:
+        manifest_file = output_dir / source.key / "scraped_documents_manifest.json"
+        write_scraped_documents_manifest(
+            manifest_file,
+            source_key=source.key,
+            source_name=source.name,
+            entries=scraped_doc_entries,
+            generated_at=_utc_now(),
+        )
+        scraped_doc_manifest_path = manifest_file.relative_to(output_dir).as_posix()
+
     result: dict[str, Any] = {
         "source_key": source.key,
         "source_name": source.name,
@@ -536,6 +584,8 @@ def _collect_source(
         "files": page_files,
         "text_files": text_files,
         "text_manifest": text_manifest_path,
+        "scraped_doc_files": scraped_doc_files,
+        "scraped_doc_manifest": scraped_doc_manifest_path,
         "errors": errors,
     }
     return result
@@ -578,6 +628,7 @@ def run_collection(args: argparse.Namespace) -> dict[str, Any]:
     max_attachments = None if args.max_attachments == 0 else int(args.max_attachments)
     write_text_files = not bool(getattr(args, "no_text_files", False))
     write_json_files = bool(getattr(args, "write_json", False))
+    write_scraped_docs = bool(getattr(args, "scraped_doc", False))
     timeout = (min(10.0, max(1.0, float(args.timeout))), max(1.0, float(args.timeout)))
     max_attachment_bytes = max(1, int(float(args.max_download_mb) * 1024 * 1024))
 
@@ -650,6 +701,7 @@ def run_collection(args: argparse.Namespace) -> dict[str, Any]:
                         process_attachments=not args.no_attachments,
                         write_text_files=write_text_files,
                         write_json_files=write_json_files,
+                        write_scraped_docs=write_scraped_docs,
                     )
                 except Exception as exc:  # noqa: BLE001 - unexpected source-level bug
                     message = f"Source {source.key} failed: {_error_message(exc)}"
@@ -664,6 +716,8 @@ def run_collection(args: argparse.Namespace) -> dict[str, Any]:
                         "files": [],
                         "text_files": [],
                         "text_manifest": None,
+                        "scraped_doc_files": [],
+                        "scraped_doc_manifest": None,
                         "errors": [message],
                     }
                 source_results.append(result)
@@ -693,6 +747,7 @@ def run_collection(args: argparse.Namespace) -> dict[str, Any]:
             "attachments_enabled": not args.no_attachments,
             "text_files_enabled": write_text_files,
             "json_files_enabled": write_json_files,
+            "scraped_docs_enabled": write_scraped_docs,
             "raw_attachments_saved": write_json_files,
             "ocr_language": args.ocr_lang,
             "render_dpi": int(args.render_dpi),

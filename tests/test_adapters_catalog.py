@@ -430,9 +430,9 @@ def test_catalog_has_expected_categories_countries_and_intact_base_sources():
     scholarships = [
         source for source in list_sources() if source.category == "scholarship"
     ]
-    # KMC/LMC plus the 20 additional verified municipalities.
-    assert len(municipalities) == 22
-    assert {"pokhara", "biratnagar", "kirtipur", "chandragiri"} <= {
+    # KMC/LMC plus the 26 additional verified municipalities (28 total).
+    assert len(municipalities) == 28
+    assert {"pokhara", "biratnagar", "kirtipur", "chandragiri", "bhaktapur", "bidur", "waling", "trishuli", "ilam", "dhankuta"} <= {
         source.key for source in municipalities
     }
     assert len(ministries) >= 16
